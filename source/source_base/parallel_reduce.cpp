@@ -2,8 +2,6 @@
 
 #include "parallel_comm.h"
 
-#include <vector>
-
 #ifdef __MPI
 const MPI_Datatype Parallel_Reduce::MPI_Type<int>::value = MPI_INT;
 const MPI_Datatype Parallel_Reduce::MPI_Type<double>::value = MPI_DOUBLE;
@@ -161,12 +159,14 @@ void Parallel_Reduce::reduce_double_allpool(const int& npool, const int& nproc_i
         return;
     }
 #ifdef __MPI
-    std::vector<double> swap(n, 0.0);
-    for (int i = 0; i < n; i++)
+    if (nproc_in_pool != 1)
     {
-        swap[i] = object[i] / nproc_in_pool;
+        for (int i = 0; i < n; ++i)
+        {
+            object[i] /= nproc_in_pool;
+        }
     }
-    MPI_Allreduce(swap.data(), object, n, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    Parallel_Reduce::reduce_all(object, n);
 #endif
 }
 
