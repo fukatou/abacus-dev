@@ -1,4 +1,5 @@
 #include "rpa_lri_detail.h"
+#include "source_base/parallel_reduce.h"
 #include "source_base/tool_quit.h"
 
 #include <RI/global/Tensor.h>
@@ -24,6 +25,19 @@
 
 namespace RpaLriDetail
 {
+void sum_overlap_block(RI::Tensor<std::complex<double>>& block)
+{
+    const std::size_t size = block.shape.get_shape_all();
+    const std::size_t max_count = std::numeric_limits<int>::max();
+    for (std::size_t offset = 0; offset < size;)
+    {
+        const int count = static_cast<int>(std::min(size - offset, max_count));
+        std::complex<double>* values = block.ptr() + offset;
+        Parallel_Reduce::reduce_all(values, count);
+        offset += count;
+    }
+}
+
 void trim_malloc_cache()
 {
 #if defined(__GLIBC__)

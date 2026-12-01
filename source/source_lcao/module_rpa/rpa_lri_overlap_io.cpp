@@ -110,17 +110,8 @@ void RPA_LRI<T, Tdata>::out_abfs_overlap(const UnitCell& ucell,
                     std::size_t nu = index_abfs[ucell.iat2it[J]].count_size;
                     olp_q_s[I][{J, q}] = RI::Tensor<std::complex<double>>({mu, nu});
                 }
-                for (int ir = 0; ir < olp_q_ss[I][{J, q}].shape[0]; ir++)
-                {
-                    for (int ic = 0; ic < olp_q_ss[I][{J, q}].shape[1]; ic++)
-                    {
-                        Parallel_Reduce::reduce_all<std::complex<double>>(olp_q_ss[I][{J, q}](ir, ic));
-                    }
-                    for (int ic = 0; ic < olp_q_s[I][{J, q}].shape[1]; ic++)
-                    {
-                        Parallel_Reduce::reduce_all<std::complex<double>>(olp_q_s[I][{J, q}](ir, ic));
-                    }
-                }
+                RpaLriDetail::sum_overlap_block(olp_q_ss[I][{J, q}]);
+                RpaLriDetail::sum_overlap_block(olp_q_s[I][{J, q}]);
             }
         }
     }
@@ -276,17 +267,8 @@ try
                     std::size_t nu = index_abfs[ucell.iat2it[J]].count_size;
                     olp_q_s[I][{J, q}] = RI::Tensor<std::complex<double>>({mu, nu});
                 }
-                for (int ir = 0; ir < olp_q_ss[I][{J, q}].shape[0]; ir++)
-                {
-                    for (int ic = 0; ic < olp_q_ss[I][{J, q}].shape[1]; ic++)
-                    {
-                        Parallel_Reduce::reduce_all<std::complex<double>>(olp_q_ss[I][{J, q}](ir, ic));
-                    }
-                    for (int ic = 0; ic < olp_q_s[I][{J, q}].shape[1]; ic++)
-                    {
-                        Parallel_Reduce::reduce_all<std::complex<double>>(olp_q_s[I][{J, q}](ir, ic));
-                    }
-                }
+                RpaLriDetail::sum_overlap_block(olp_q_ss[I][{J, q}]);
+                RpaLriDetail::sum_overlap_block(olp_q_s[I][{J, q}]);
             }
         }
     }

@@ -1,11 +1,13 @@
 #include "../rpa_lri_detail.h"
 #include "source_base/constants.h"
+#include "source_base/parallel_comm.h"
 
 #include "../rpa_lri_bz_io.h"
 #include "../rpa_lri_coeff_v1.h"
 #include "../module_librpa_io/librpa_bz_sampling.h"
 
 #include <RI/global/Tensor.h>
+#include <algorithm>
 #include <array>
 #include <complex>
 #include <cstdint>
@@ -35,6 +37,39 @@ using RpaLriDetail::real_as_double;
 using RpaLriDetail::sum_int_vector;
 using RpaLriDetail::write_bz_sample;
 using RpaLriDetail::write_lri_coef_v1;
+}
+
+TEST(RpaLriDetail, SumsOverlapBlockOnEveryRank)
+{
+    const MPICommGroup world(MPI_COMM_WORLD);
+    RI::Tensor<std::complex<double>> block({3, 5});
+    for (std::size_t i = 0; i < block.shape[0]; ++i)
+    {
+        for (std::size_t j = 0; j < block.shape[1]; ++j)
+        {
+            // Successive rows have more contributors. Rank three owns no entries.
+            if (world.grank <= static_cast<int>(i))
+            {
+                block(i, j) = std::complex<double>(i + 1, -static_cast<double>(j + 1));
+            }
+        }
+    }
+    RpaLriDetail::sum_overlap_block(block);
+    for (std::size_t i = 0; i < block.shape[0]; ++i)
+    {
+        for (std::size_t j = 0; j < block.shape[1]; ++j)
+        {
+            const int contributors = std::min(static_cast<int>(i + 1), world.gsize);
+            const std::complex<double> local(i + 1, -static_cast<double>(j + 1));
+            const std::complex<double> expected = static_cast<double>(contributors) * local;
+            EXPECT_EQ(expected, block(i, j));
+        }
+    }
+
+    RI::Tensor<std::complex<double>> no_rows({0, 5});
+    RI::Tensor<std::complex<double>> no_columns({3, 0});
+    RpaLriDetail::sum_overlap_block(no_rows);
+    RpaLriDetail::sum_overlap_block(no_columns);
 }
 
 TEST(RpaLriDetail, BzSamplingConvertsCartesianVectorsToInverseBohr)

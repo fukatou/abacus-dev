@@ -33,6 +33,9 @@ constexpr int LIBRPA_COULOMB_V1_COMPLEX_FLAG = 1;
 static_assert(sizeof(std::complex<double>) == 2 * sizeof(double),
               "LibRPA v1 binary output expects complex<double> as two doubles.");
 
+// All ranks must supply the same two-dimensional shape, including ranks with zero contributions.
+void sum_overlap_block(RI::Tensor<std::complex<double>>& block);
+
 void trim_malloc_cache();
 void write_stru_sym(std::ostream& output, const UnitCell& cell, const K_Vectors& kv, const int nspin);
 
