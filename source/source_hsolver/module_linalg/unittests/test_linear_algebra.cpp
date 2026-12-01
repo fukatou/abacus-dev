@@ -237,6 +237,23 @@ TEST(LinearAlgebra, RootProjectionWithEmptyLocalRows)
 }
 
 #ifdef __MPI
+TEST(LinearAlgebra, RootReductionPreservesPanelBoundaries)
+{
+    const ModuleBase::CommunicationDomain domain = ModuleBase::world_comm_domain();
+    const int rank = domain.rank();
+    const int size = domain.size();
+    const int root = size - 1;
+    const int local = rank + 1;
+    const int expected = rank == root ? size * (size + 1) / 2 : local;
+    using Narrow = std::complex<float>;
+    std::vector<double> real = {101, double(local), double(-local), 103};
+    std::vector<Narrow> narrow = {101, Narrow(local, -local), Narrow(-local, local), 103};
+    Parallel_Common::reduce_data_to_root(real.data() + 1, 2, domain.communicator(), root);
+    Parallel_Common::reduce_data_to_root(narrow.data() + 1, 2, domain.communicator(), root);
+    EXPECT_EQ(real, (std::vector<double>{101, double(expected), double(-expected), 103}));
+    EXPECT_EQ(narrow, (std::vector<Narrow>{101, Narrow(expected, -expected), Narrow(-expected, expected), 103}));
+}
+
 TEST(LinearAlgebra, RootReductionSupportsOtherRootAndSelfCommunicator)
 {
     const ModuleBase::CommunicationDomain domain = ModuleBase::world_comm_domain();

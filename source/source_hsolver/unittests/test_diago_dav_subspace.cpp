@@ -238,6 +238,16 @@ TEST(DavSubspace, RepeatedSubspaceRefresh)
     solve_and_check(1, dim, dim, psi, 1, 1, 1e-14, 1e-6);
 }
 
+TEST(DavSubspace, RitzVectorHasContributionsOnDifferentRanks)
+{
+    if (test_nproc < 2) { GTEST_SKIP(); }
+    const int dim = 6;
+    std::vector<std::complex<double>> psi(dim, 0);
+    if (test_rank == 0) { psi[0] = 0.6; }
+    if (test_rank == test_nproc - 1) { psi[0] = std::complex<double>(0, 0.8); }
+    solve_and_check(1, dim, dim, psi, 1, 1, 1e-12, 1e-10);
+}
+
 TEST(DavSubspace, NoncontiguousActiveBandsWithSpinorComponents)
 {
     const int dim = 12;

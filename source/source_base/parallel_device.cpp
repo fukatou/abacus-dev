@@ -322,18 +322,30 @@ void reduce_data(std::complex<double>* object, const int& n, const MPI_Comm& com
 {
     MPI_Allreduce(MPI_IN_PLACE, object, n * 2, MPI_DOUBLE, MPI_SUM, comm);
 }
-void reduce_data_to_root(std::complex<double>* object, const int n, const MPI_Comm& comm, const int root)
+static void reduce_sum_to_root(void* object, const int n, MPI_Datatype type, const MPI_Comm& comm, const int root)
 {
     int rank = 0;
     MPI_Comm_rank(comm, &rank);
     if (rank == root)
     {
-        MPI_Reduce(MPI_IN_PLACE, object, n, MPI_DOUBLE_COMPLEX, MPI_SUM, root, comm);
+        MPI_Reduce(MPI_IN_PLACE, object, n, type, MPI_SUM, root, comm);
     }
     else
     {
-        MPI_Reduce(object, nullptr, n, MPI_DOUBLE_COMPLEX, MPI_SUM, root, comm);
+        MPI_Reduce(object, nullptr, n, type, MPI_SUM, root, comm);
     }
+}
+void reduce_data_to_root(std::complex<double>* object, const int n, const MPI_Comm& comm, const int root)
+{
+    reduce_sum_to_root(object, n, MPI_DOUBLE_COMPLEX, comm, root);
+}
+void reduce_data_to_root(std::complex<float>* object, const int n, const MPI_Comm& comm, const int root)
+{
+    reduce_sum_to_root(object, n, MPI_C_FLOAT_COMPLEX, comm, root);
+}
+void reduce_data_to_root(double* object, const int n, const MPI_Comm& comm, const int root)
+{
+    reduce_sum_to_root(object, n, MPI_DOUBLE, comm, root);
 }
 void reduce_data(std::complex<float>* object, const int& n, const MPI_Comm& comm)
 {

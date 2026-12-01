@@ -645,8 +645,24 @@ void Diago_DavSubspace<T, Device>::cal_elem(const int& dim,
         mtfunc::dsp_dav_subspace_reduce(hcc, scc, nbase, this->nbase_x, this->notconv, this->diag_comm.comm);
 #else
         assert(this->diag_comm.comm == POOL_WORLD);
-        Parallel_Reduce::reduce_pool(hcc + nbase * this->nbase_x, notconv * this->nbase_x);
-        Parallel_Reduce::reduce_pool(scc + nbase * this->nbase_x, notconv * this->nbase_x);
+        T* const h_panel = hcc + nbase * this->nbase_x;
+        T* const s_panel = scc + nbase * this->nbase_x;
+        if (this->device == base_device::CpuDevice && this->diag_subspace != 1)
+        {
+            // CPU LAPACK and ScaLAPACK take the upper triangle from pool rank zero.
+            // Keep the column stride and omit the unused rows after the last new column.
+            const int active_rows = nbase + notconv;
+            const int panel_size = (notconv - 1) * this->nbase_x + active_rows;
+            Parallel_Common::reduce_data_to_root(h_panel, panel_size, this->diag_comm.comm, 0);
+            Parallel_Common::reduce_data_to_root(s_panel, panel_size, this->diag_comm.comm, 0);
+        }
+        else
+        {
+            // Preserve the full panels for ELPA's dense transformation and the device-buffer collective.
+            const int panel_size = notconv * this->nbase_x;
+            Parallel_Reduce::reduce_pool(h_panel, panel_size);
+            Parallel_Reduce::reduce_pool(s_panel, panel_size);
+        }
 #endif
     }
 #endif
