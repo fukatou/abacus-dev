@@ -188,12 +188,10 @@ Psi<T, Device>::Psi(const Psi<T_in, Device_in>& psi_in)
 
     this->resize(psi_in.get_nk(), psi_in.get_nbands(), psi_in.get_nbasis());
 
-    // Specifically, if the Device_in type is CPU and the Device type is GPU.
-    // Which means we need to initialize a GPU psi from a given CPU psi.
-    // We first malloc a memory in CPU, then cast the memory from T_in to T in CPU.
-    // Finally, synchronize the memory from CPU to GPU.
-    // This could help to reduce the peak memory usage of device.
-    if (std::is_same<Device, base_device::DEVICE_GPU>::value && std::is_same<Device_in, base_device::DEVICE_CPU>::value)
+    // Convert mixed-precision uploads on the host to avoid a second device allocation.
+    // The backend copies matching element types directly from the source buffer.
+    if (std::is_same<Device, base_device::DEVICE_GPU>::value && std::is_same<Device_in, base_device::DEVICE_CPU>::value
+        && !std::is_same<T, T_in>::value)
     {
         T* arr = (T*)malloc(sizeof(T) * psi_in.size());
         // cast the memory from T_in to T in CPU
