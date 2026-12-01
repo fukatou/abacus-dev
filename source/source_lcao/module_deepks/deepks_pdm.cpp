@@ -25,6 +25,8 @@
 #ifdef __MPI
 #include "source_base/parallel_reduce.h"
 #endif
+#include <set>
+#include <tuple>
 
 void DeePKS_domain::read_pdm(bool read_pdm_file,
                              bool is_equiv,
@@ -98,7 +100,7 @@ void DeePKS_domain::update_dmr(const std::vector<ModuleBase::Vector3<double>>& k
 {
     dmr_deepks->set_zero();
     // save whether the pair with R has been calculated
-    std::vector<std::tuple<int, int, int, int, int>> calculated_pairs(0);
+    std::set<std::tuple<int, int, int, int, int>> calculated_pairs;
 
     DeePKS_domain::iterate_ad2(
         ucell,
@@ -139,13 +141,11 @@ void DeePKS_domain::update_dmr(const std::vector<ModuleBase::Vector3<double>>& k
             ModuleBase::Vector3<int> dR(dRx, dRy, dRz);
 
             // avoid duplicate calculation
-            if (std::find(calculated_pairs.begin(), calculated_pairs.end(),
-                          std::make_tuple(ibt1, ibt2, dR.x, dR.y, dR.z))
-                != calculated_pairs.end())
+            const auto pair_key = std::make_tuple(ibt1, ibt2, dR.x, dR.y, dR.z);
+            if (!calculated_pairs.insert(pair_key).second)
             {
                 return;
             }
-            calculated_pairs.push_back(std::make_tuple(ibt1, ibt2, dR.x, dR.y, dR.z));
 
             const int r_index = dm_pair.find_R(dR);
             dm_pair.get_HR_values(r_index).set_zero(); // must reset to zero to avoid accumulation!
