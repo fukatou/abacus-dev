@@ -7,7 +7,7 @@
 
 void Ions_Move_LBFGS::allocate(
     const int _size, const double relax_bfgs_rmax,
-    const std::string &out_level) // initialize H0、H、pos0、force0、force
+    const std::string &out_level)
 {
     alpha = 70; // default value in ase is 70
     maxstep = relax_bfgs_rmax;
@@ -15,7 +15,6 @@ void Ions_Move_LBFGS::allocate(
     size = _size;
     memory = 100;
     iteration = 0;
-    H = std::vector<std::vector<double>>(3 * size, std::vector<double>(3 * size, 0.0));
     H0 = 1 / alpha;
     pos = std::vector<ModuleBase::Vector3<double>>(size, ModuleBase::Vector3<double>(0.0, 0.0, 0.0));
     pos0 = std::vector<double>(3 * size, 0.0);
@@ -69,7 +68,7 @@ bool Ions_Move_LBFGS::relax_step(
     {
         return true;
     }
-    this->prepare_step(force, pos, H, pos0, force0, dpos, ucell, etot);
+    this->prepare_step(force, pos, pos0, force0, dpos, ucell, etot);
     this->determine_step(steplength, dpos, maxstep);
     this->update_pos(ucell);
     ucell.ionic_position_updated = true;
@@ -111,7 +110,6 @@ void Ions_Move_LBFGS::get_pos_taud(UnitCell &ucell, std::vector<ModuleBase::Vect
 void Ions_Move_LBFGS::prepare_step(
     std::vector<ModuleBase::Vector3<double>> &force,
     std::vector<ModuleBase::Vector3<double>> &pos,
-    std::vector<std::vector<double>> &H,
     std::vector<double> &pos0,
     std::vector<double> &force0,
     std::vector<ModuleBase::Vector3<double>> &dpos,
