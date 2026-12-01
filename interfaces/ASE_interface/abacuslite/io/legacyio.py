@@ -1,6 +1,7 @@
 import re
 import shutil
 import unittest
+from contextlib import nullcontext
 from io import TextIOWrapper
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional, Any
@@ -576,59 +577,36 @@ def read_stress_from_running_log(src: str | Path | List[str]) \
     return stresses
 
 def read_energies_from_running_log(src: str | Path | List[str]) \
-    -> List[Dict[str, float]]:
-    ''''''
-    if isinstance(src, (str, Path)):
-        with open(src) as f:
-            raw = f.readlines()
-    else: # assume the src is the return of the readlines()
-        raw = src
-    # with open(fn) as f:
-    #     raw = f.readlines()
-    raw = [l.strip() for l in raw]
-    raw = [l for l in raw if l] # remove empty lines
+    -> Tuple[List[Dict[str, float]], List[Dict[str, float]]]:
+    """Read completed energy tables from a running log in a single pass."""
+    header = re.compile(r'ENERGY\s+Rydberg\s+eV', re.IGNORECASE)
+    energy_row = re.compile(r'E_\S+\s+-?\d+(?:\.\d+)?\s+-?\d+(?:\.\d+)?')
+    energies_ry = []
+    energies_ev = []
+    rows = None
 
-    energies_ry, energies_ev, istart = [], [], 0
-    
-    while istart < len(raw):
-        ith = None # index of the table header
-        for i, l in enumerate(raw[istart:]):
-            if re.match(r'\s*ENERGY\s+Rydberg\s+eV', l, re.IGNORECASE):
-                ith = i
-                break
-        if ith is None: # no energies found
-            break
-        # otherwise
-        # search for the first line that matches the pattern
-        ENERGYPAT_ = r'\s*E_(\S+)\s+(-?\d+(\.\d+)?)\s+(-?\d+(\.\d+)?)'
-        itb = None # index of the first line of the table body
-        for i, l in enumerate(raw[istart+ith+1:]):
-            if re.match(ENERGYPAT_, l):
-                itb = i
-                break
-        if itb is None: # no content found
-            break
-        # otherwise
-        jtb = None
-        for j, l in enumerate(raw[istart+ith+1+itb:]):
-            if not re.match(ENERGYPAT_, l):
-                jtb = j
-                break
-        if jtb is None: # no content found
-            break
-        
-        # truncate the energy table and append
-        tb_raw = raw[istart+ith+1+itb:istart+ith+1+itb+jtb]
-        # first item is the name of the energy component
-        # the second and third items are the ry and ev values
-        name, e_ry, e_ev = zip(*[l.split() for l in tb_raw])
-        energies_ry.append(dict(zip(name, list(map(float, e_ry)))))
-        energies_ev.append(dict(zip(name, list(map(float, e_ev)))))
+    source = open(src) if isinstance(src, (str, Path)) else nullcontext(src)
+    with source as lines:
+        for line in lines:
+            line = line.strip()
+            if not line:
+                continue
+            if rows is not None:
+                if energy_row.match(line):
+                    rows.append(line.split())
+                    continue
+                if rows:
+                    names, rydbergs, electron_volts = zip(*rows)
+                    energies_ry.append(dict(zip(names, map(float, rydbergs))))
+                    energies_ev.append(dict(zip(names, map(float, electron_volts))))
+                    rows = None
+            # A new header can also terminate the previous table.
+            if header.match(line):
+                rows = []
 
-        # update the istart
-        istart += ith + itb + jtb + 1
-
+    # A table reaching EOF without a closing line is incomplete.
     return energies_ry, energies_ev
+
 
 def read_magmom_from_running_log(src: str | Path | List[str]) \
     -> List[np.ndarray]:
@@ -1149,6 +1127,18 @@ class TestLegacyIO(unittest.TestCase):
             for k, ei_ev in e_ev.items():
                 self.assertIn(k, e_ry)
                 self.assertAlmostEqual(ei_ev, e_ry[k] * Ry / eV, delta=1e-2)
+
+    def test_energy_table_boundaries(self):
+        lines = [
+            'E_before_header 1 2', 'Energy Rydberg eV', 'separator',
+            'E_Fermi 2 -3', '', 'E_KohnSham -4.5 6',
+            'ENERGY Rydberg eV', 'E_Fermi 0.25 1.5', 'end',
+            'E_after_table 3 4', 'Energy Rydberg eV', 'E_unterminated 5 6',
+        ]
+        self.assertEqual(read_energies_from_running_log(lines), (
+            [{'E_Fermi': 2., 'E_KohnSham': -4.5}, {'E_Fermi': 0.25}],
+            [{'E_Fermi': -3., 'E_KohnSham': 6.}, {'E_Fermi': 1.5}],
+        ))
 
     def test_read_kpoints_from_running_log(self):
         fn = self.testfiles / 'lcao-symm0-nspin2-multik-cellrelax_'
