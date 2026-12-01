@@ -137,14 +137,17 @@ void ElecStatePW<T, Device>::psiToRho(const psi::Psi<T, Device>& psi)
     // Keep the FFTs in single precision, but sum k-point densities in double.
     const bool sum_k_in_double = std::is_same<Real, float>::value
                                  && std::is_same<Device, base_device::DEVICE_GPU>::value;
-    std::vector<double> buffer(sum_k_in_double ? this->charge->nrxx : 0);
+    std::vector<Real> host_k_density(sum_k_in_double && psi.get_nk() > 0 ? this->charge->nrxx : 0);
     const auto accumulate_k = [&](Real** source, double** target, const bool first)
     {
         for (int is = 0; is < this->charge->nspin; ++is)
         {
-            castmem_var_d2h_op()(buffer.data(), source[is], this->charge->nrxx);
+            syncmem_var_d2h_op()(host_k_density.data(), source[is], this->charge->nrxx);
             for (int ir = 0; ir < this->charge->nrxx; ++ir)
-                target[is][ir] = first ? buffer[ir] : target[is][ir] + buffer[ir];
+            {
+                const double density = static_cast<double>(host_k_density[ir]);
+                target[is][ir] = first ? density : target[is][ir] + density;
+            }
             setmem_var_op()(source[is], 0, this->charge->nrxx);
         }
     };
@@ -153,7 +156,7 @@ void ElecStatePW<T, Device>::psiToRho(const psi::Psi<T, Device>& psi)
     {
         psi.fix_k(ik);
         this->updateRhoK(psi);
-        if (sum_k_in_double)
+        if (!host_k_density.empty())
         {
             accumulate_k(this->rho, this->charge->rho, ik == 0);
             if (XC_Functional::get_ked_flag())
