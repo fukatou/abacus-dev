@@ -177,6 +177,7 @@ std::complex<double> unkOverlap_pw::unkdotp_soc_G0(const ModulePW::PW_Basis* rho
         psi_up[ir] = psi_up[ir] * phase[ir];
         psi_down[ir] = psi_down[ir] * phase[ir];
     }
+    delete[] phase;
 
     // (3) calculate the overlap in ik_L and ik_R
     wfcpw->real2recip(psi_up, psi_up, ik_L);
