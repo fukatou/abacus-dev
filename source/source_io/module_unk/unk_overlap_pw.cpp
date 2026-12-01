@@ -1,5 +1,5 @@
 #include "unk_overlap_pw.h"
-#include "source_base/parallel_comm.h" // use POOL_WORLD, etc.
+#include "source_base/parallel_reduce.h"
 #include "source_io/module_parameter/parameter.h"
 
 unkOverlap_pw::unkOverlap_pw()
@@ -41,16 +41,7 @@ std::complex<double> unkOverlap_pw::unkdotp_G(const ModulePW::PW_Basis_K* wfcpw,
         result = result + conj(unk_L[iG]) * unk_R[iG];
     }
 
-#ifdef __MPI
-    // note: the mpi uses MPI_COMMON_WORLD,so you must make the GlobalV::KPAR = 1.
-    double in_date_real = result.real();
-    double in_date_imag = result.imag();
-    double out_date_real = 0.0;
-    double out_date_imag = 0.0;
-    MPI_Allreduce(&in_date_real, &out_date_real, 1, MPI_DOUBLE, MPI_SUM, POOL_WORLD);
-    MPI_Allreduce(&in_date_imag, &out_date_imag, 1, MPI_DOUBLE, MPI_SUM, POOL_WORLD);
-    result = std::complex<double>(out_date_real, out_date_imag);
-#endif
+    Parallel_Reduce::reduce_pool(result);
 
     delete[] unk_L;
     delete[] unk_R;
@@ -99,16 +90,7 @@ std::complex<double> unkOverlap_pw::unkdotp_G0(const ModulePW::PW_Basis* rhopw,
         result = result + conj(psi_r[ig]) * evc[0](ik_R, iband_R, ig);
     }
 
-#ifdef __MPI
-    // note: the mpi uses MPI_COMMON_WORLD,so you must make the GlobalV::KPAR = 1.
-    double in_date_real = result.real();
-    double in_date_imag = result.imag();
-    double out_date_real = 0.0;
-    double out_date_imag = 0.0;
-    MPI_Allreduce(&in_date_real, &out_date_real, 1, MPI_DOUBLE, MPI_SUM, POOL_WORLD);
-    MPI_Allreduce(&in_date_imag, &out_date_imag, 1, MPI_DOUBLE, MPI_SUM, POOL_WORLD);
-    result = std::complex<double>(out_date_real, out_date_imag);
-#endif
+    Parallel_Reduce::reduce_pool(result);
 
     delete[] psi_r;
     delete[] phase;
@@ -151,16 +133,7 @@ std::complex<double> unkOverlap_pw::unkdotp_soc_G(const ModulePW::PW_Basis_K* wf
         result = result + conj(unk_L[iG]) * unk_R[iG];
     }
 
-#ifdef __MPI
-    // note: the mpi uses MPI_COMMON_WORLD,so you must make the GlobalV::KPAR = 1.
-    double in_date_real = result.real();
-    double in_date_imag = result.imag();
-    double out_date_real = 0.0;
-    double out_date_imag = 0.0;
-    MPI_Allreduce(&in_date_real, &out_date_real, 1, MPI_DOUBLE, MPI_SUM, POOL_WORLD);
-    MPI_Allreduce(&in_date_imag, &out_date_imag, 1, MPI_DOUBLE, MPI_SUM, POOL_WORLD);
-    result = std::complex<double>(out_date_real, out_date_imag);
-#endif
+    Parallel_Reduce::reduce_pool(result);
 
     delete[] unk_L;
     delete[] unk_R;
@@ -224,16 +197,7 @@ std::complex<double> unkOverlap_pw::unkdotp_soc_G0(const ModulePW::PW_Basis* rho
         }
     }
 
-#ifdef __MPI
-    // note: the mpi uses MPI_COMMON_WORLD,so you must make the GlobalV::KPAR = 1.
-    double in_date_real = result.real();
-    double in_date_imag = result.imag();
-    double out_date_real = 0.0;
-    double out_date_imag = 0.0;
-    MPI_Allreduce(&in_date_real, &out_date_real, 1, MPI_DOUBLE, MPI_SUM, POOL_WORLD);
-    MPI_Allreduce(&in_date_imag, &out_date_imag, 1, MPI_DOUBLE, MPI_SUM, POOL_WORLD);
-    result = std::complex<double>(out_date_real, out_date_imag);
-#endif
+    Parallel_Reduce::reduce_pool(result);
 
     delete[] psi_up;
     delete[] psi_down;
