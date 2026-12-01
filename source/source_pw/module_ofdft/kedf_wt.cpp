@@ -2,6 +2,7 @@
 
 #include "source_io/module_parameter/parameter.h"
 #include <iostream>
+#include <memory>
 
 #include "source_base/global_variable.h"
 #include "source_base/parallel_reduce.h"
@@ -194,17 +195,24 @@ void KEDF_WT::wt_potential(const double* const* prho, ModulePW::PW_Basis* pw_rho
     ModuleBase::TITLE("KEDF_WT", "wt_potential");
     ModuleBase::timer::start("KEDF_WT", "wt_potential");
 
-    double** kernelRhoBeta = new double*[nspin];
-    for (int is = 0; is < nspin; ++is) {
-        kernelRhoBeta[is] = new double[pw_rho->nrxx];
-}
+    // Equal exponents give the same convolution for each spin density.
+    const bool distinct_exponents = this->alpha_ != this->beta_;
+    const int alpha_row = distinct_exponents ? nspin : 0;
+    const int num_rows = nspin + alpha_row;
+    const std::size_t num_values = ModuleBase::matrix_size(num_rows, pw_rho->nrxx);
+    std::unique_ptr<double[]> values(new double[num_values]);
+    std::vector<double*> rows(num_rows);
+    for (int row = 0; row < num_rows; ++row)
+    {
+        rows[row] = values.get() + static_cast<std::size_t>(row) * pw_rho->nrxx;
+    }
+    double** kernelRhoBeta = rows.data();
+    double** kernelRhoAlpha = rows.data() + alpha_row;
     this->multi_kernel(prho, kernelRhoBeta, this->beta_, pw_rho);
-
-    double** kernelRhoAlpha = new double*[nspin];
-    for (int is = 0; is < nspin; ++is) {
-        kernelRhoAlpha[is] = new double[pw_rho->nrxx];
-}
-    this->multi_kernel(prho, kernelRhoAlpha, this->alpha_, pw_rho);
+    if (distinct_exponents)
+    {
+        this->multi_kernel(prho, kernelRhoAlpha, this->alpha_, pw_rho);
+    }
 
     for (int is = 0; is < nspin; ++is)
     {
@@ -240,13 +248,6 @@ void KEDF_WT::wt_potential(const double* const* prho, ModulePW::PW_Basis* pw_rho
     this->wt_energy = energy;
     Parallel_Reduce::reduce_all(this->wt_energy);
 
-    for (int is = 0; is < nspin; ++is)
-    {
-        delete[] kernelRhoBeta[is];
-        delete[] kernelRhoAlpha[is];
-    }
-    delete[] kernelRhoBeta;
-    delete[] kernelRhoAlpha;
     ModuleBase::timer::end("KEDF_WT", "wt_potential");
 }
 
