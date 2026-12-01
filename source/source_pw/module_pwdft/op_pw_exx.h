@@ -137,9 +137,9 @@ class OperatorEXXPW : public OperatorPW<T, Device>
         const int ngk_ik = 0,
         const bool is_first_node = false) const;
 
-    double cal_exx_energy_op(psi::Psi<T, Device> *psi_) const;
+    double cal_exx_energy_op(const psi::Psi<T, Device>& trial_psi) const;
 
-    double cal_exx_energy_ace(psi::Psi<T, Device> *psi_) const;
+    double cal_exx_energy_ace(const psi::Psi<T, Device>& trial_psi) const;
 
     void cal_density_recip(const T *psi_nk_real, const T *psi_mq_real, double omega) const;
 

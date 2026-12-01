@@ -1036,19 +1036,17 @@ double OperatorEXXPW<T, Device>::cal_exx_energy(psi::Psi<T, Device> *psi_) const
 {
     if (exxace_ && this->separate_loop)
     {
-        return cal_exx_energy_ace(psi_);
+        return cal_exx_energy_ace(*psi_);
     }
     else
     {
-        return cal_exx_energy_op(psi_);
+        return cal_exx_energy_op(*psi_);
     }
 }
 
 template <typename T, typename Device>
-double OperatorEXXPW<T, Device>::cal_exx_energy_op(psi::Psi<T, Device> *ppsi_) const
+double OperatorEXXPW<T, Device>::cal_exx_energy_op(const psi::Psi<T, Device>& trial_psi) const
 {
-    psi::Psi<T, Device> psi_ = *ppsi_;
-
     using setmem_complex_op = base_device::memory::set_memory_op<T, Device>;
     using delmem_complex_op = base_device::memory::delete_memory_op<T, Device>;
     setmem_complex_op()(psi_nk_real, 0, wfcpw->nrxx);
@@ -1064,7 +1062,7 @@ double OperatorEXXPW<T, Device>::cal_exx_energy_op(psi::Psi<T, Device> *ppsi_) c
     }
     const int nk_fac = nspin_ == 2 ? 2 : 1;
     const int nb = psi.get_nbands();
-    const int nbasis = psi_.get_nbasis();
+    const int nbasis = trial_psi.get_nbasis();
     const int npw = rhopw_dev->npw;
     maybe_setup_exx_grid();
 
@@ -1072,7 +1070,7 @@ double OperatorEXXPW<T, Device>::cal_exx_energy_op(psi::Psi<T, Device> *ppsi_) c
     for (int ik = 0; ik < wfcpw->nks; ik++)
     {
         // NOTE: psi_nk intentionally comes from the member psi (state of the
-        // previous set_psi), while psi_mq comes from the argument psi_ —
+        // previous set_psi), while psi_mq comes from the argument trial_psi —
         // iter_finish computes dexx as the difference of two cal_exx_energy
         // calls around set_psi, so the asymmetry is load-bearing for the EXX
         // outer-loop convergence check.
@@ -1117,8 +1115,8 @@ double OperatorEXXPW<T, Device>::cal_exx_energy_op(psi::Psi<T, Device> *ppsi_) c
                 {
                     continue;
                 }
-                psi_.fix_kb(iq, m_iband);
-                wfc_to_real_exx(psi_.get_pointer(), iq, nbasis);
+                const T *psi_mq = trial_psi.get_band_pointer(iq, m_iband);
+                wfc_to_real_exx(psi_mq, iq, nbasis);
 
                 // pair densities on the active grid, one band chunk per
                 // batched round; the energy kernel works purely in G-space

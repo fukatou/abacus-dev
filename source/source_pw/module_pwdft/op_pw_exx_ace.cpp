@@ -193,30 +193,29 @@ void OperatorEXXPW<T, Device>::construct_ace() const
 }
 
 template <typename T, typename Device>
-double OperatorEXXPW<T, Device>::cal_exx_energy_ace(psi::Psi<T, Device> *ppsi_) const
+double OperatorEXXPW<T, Device>::cal_exx_energy_ace(const psi::Psi<T, Device>& trial_psi) const
 {
     double Eexx = 0;
     int nspin_fac = nspin_ == 2 ? 2 : 1;
-    psi::Psi<T, Device> psi_ = *ppsi_;
+    const int nbands = trial_psi.get_nbands();
+    const int nbasis = trial_psi.get_nbasis();
     int *ik_ = const_cast<int *>(&this->ik);
     int ik_save = this->ik;
     Real hybrid_alpha = this->hybrid_alpha;
     for (int i = 0; i < wfcpw->nks; i++)
     {
-        setmem_complex_op()(h_psi_ace, 0, psi_.get_nbands() * psi_.get_nbasis());
+        setmem_complex_op()(h_psi_ace, 0, nbands * nbasis);
         *ik_ = i;
-        psi_.fix_kb(i, 0);
-        T *psi_i = psi_.get_pointer();
-        act_op_ace(psi_.get_nbands(), psi_.get_nbasis(), 1, psi_i, h_psi_ace, 0, true);
+        const T *psi_i = trial_psi.get_band_pointer(i, 0);
+        act_op_ace(nbands, nbasis, 1, psi_i, h_psi_ace, 0, true);
 
-        for (int nband = 0; nband < psi_.get_nbands(); nband++)
+        for (int nband = 0; nband < nbands; nband++)
         {
-            psi_.fix_kb(i, nband);
-            T *psi_i_n = psi_.get_pointer();
-            T *hpsi_i_n = h_psi_ace + nband * psi_.get_nbasis();
+            const T *psi_i_n = trial_psi.get_band_pointer(i, nband);
+            T *hpsi_i_n = h_psi_ace + nband * nbasis;
             double wg_i_n = (*wg)(i, nband);
             // Eexx += dot(psi_i_n, h_psi_i_n)
-            Eexx += dot_op()(psi_.get_nbasis(), psi_i_n, hpsi_i_n, false) * wg_i_n;
+            Eexx += dot_op()(nbasis, psi_i_n, hpsi_i_n, false) * wg_i_n;
         }
     }
 

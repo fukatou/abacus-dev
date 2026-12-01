@@ -86,6 +86,10 @@ class Psi
     // get the pointer for the 2nd index (iband for k_first = true, ik for k_first = false)
     T* get_pointer(const int& ikb) const;
 
+    /// Read a (k-point, band) slice without moving the cursor. Indices must
+    /// be nonnegative. As in fix_kb(), an unstored index selects the first slice.
+    const T* get_band_pointer(int ik, int ib) const;
+
     // interface to get three dimension size
     const int& get_nk() const;
     const int& get_nbands() const;
@@ -140,6 +144,8 @@ class Psi
     int get_npol() const;
 
   private:
+    size_t band_offset(int ik, int ib) const;
+
     T* psi = nullptr; // avoid using C++ STL
 
     Device* ctx = {}; // an context identifier for obtaining the device variable

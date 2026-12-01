@@ -411,22 +411,31 @@ void Psi<T, Device>::fix_b(const int ib) const
 }
 
 template <typename T, typename Device>
-void Psi<T, Device>::fix_kb(const int ik, const int ib) const
+size_t Psi<T, Device>::band_offset(const int ik, const int ib) const
 {
     assert(ik >= 0 && ib >= 0);
+    if (ik >= this->nk || ib >= this->nbands)
+    {
+        return 0;
+    }
+    return k_first ? (static_cast<std::size_t>(ik) * this->nbands + ib) * this->nbasis
+                   : (static_cast<std::size_t>(ib) * this->nk + ik) * this->nbasis;
+}
+
+template <typename T, typename Device>
+const T* Psi<T, Device>::get_band_pointer(const int ik, const int ib) const
+{
+    const size_t offset = band_offset(ik, ib);
+    return offset == 0 ? psi : psi + offset;
+}
+
+template <typename T, typename Device>
+void Psi<T, Device>::fix_kb(const int ik, const int ib) const
+{
     this->current_k = ik;
     this->current_b = ib;
-    if (ik >= this->nk || ib >= this->nbands)
-    { // fix to 0
-        this->psi_bias = 0;
-        this->psi_current = const_cast<T*>(&(this->psi[0]));
-    }
-    else
-    {
-        this->psi_bias = k_first ? (static_cast<std::size_t>(ik) * this->nbands + ib) * this->nbasis
-                                 : (static_cast<std::size_t>(ib) * this->nk + ik) * this->nbasis;
-        this->psi_current = const_cast<T*>(&(this->psi[psi_bias]));
-    }
+    this->psi_bias = band_offset(ik, ib);
+    this->psi_current = this->psi_bias == 0 ? psi : psi + this->psi_bias;
 }
 
 template <typename T, typename Device>
