@@ -418,7 +418,6 @@ void force_virial(
         potential = 0.5 * p_esolver->cal_energy();
         ModuleBase::matrix full_force(ucell.nat, 3);
         p_esolver->cal_force(ucell, full_force);
-        full_force *= 0.5;
         if (cal_stress)
         {
             p_esolver->cal_stress(ucell, virial);
@@ -433,6 +432,7 @@ void force_virial(
         {
             const int iat = offsets[atom.type] + atom.type_index;
             atom.force.set(full_force(iat, 0), full_force(iat, 1), full_force(iat, 2));
+            atom.force *= 0.5;
         }
     }
     ModuleBase::timer::end("MD_func", "force_virial");
