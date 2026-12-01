@@ -6,7 +6,7 @@ if(ENABLE_MPI)
   addtest(
     TARGET MODULE_BASE_csr_reader
     LIBS parameter base device
-    SOURCES test_csr_file_reader.cpp test_csr_reader.cpp)
+    SOURCES test_csr_file_reader.cpp test_csr_reader.cpp test_sparse_matrix.cpp)
 
   addtest(
     TARGET MODULE_BASE_filename

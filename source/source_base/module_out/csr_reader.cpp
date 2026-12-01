@@ -2,6 +2,7 @@
 #include <cmath>
 #include <set>
 #include <limits>
+#include <utility>
 #include "source_base/tool_quit.h"
 
 namespace ModuleIO
@@ -224,7 +225,7 @@ void csrFileReader<T>::readBlocks()
         SparseMatrix<T> matrix(matrixDimension, matrixDimension);
         matrix.readCSR(values, columns, pointers);
         RCoordinates.push_back(coordinate);
-        sparse_matrices.push_back(matrix);
+        sparse_matrices.push_back(std::move(matrix));
     }
 }
 

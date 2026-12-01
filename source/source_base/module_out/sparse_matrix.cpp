@@ -116,7 +116,10 @@ void SparseMatrix<T>::readCSR(const std::vector<T>& values,
     {
         for (int idx = row_ptr[row]; idx < row_ptr[row + 1]; idx++)
         {
-            elements[std::make_pair(row, col_ind[idx])] = values[idx];
+            // Canonical CSR visits keys in map order. Direct callers may also supply repeated columns.
+            const auto key = std::make_pair(row, col_ind[idx]);
+            const auto entry = elements.emplace_hint(elements.end(), key, T{});
+            entry->second = values[idx];
         }
     }
 }
