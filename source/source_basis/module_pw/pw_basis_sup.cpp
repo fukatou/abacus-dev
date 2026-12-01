@@ -1,5 +1,8 @@
 #include "source_base/timer.h"
 #include "pw_basis_sup.h"
+
+#include <vector>
+
 namespace ModulePW
 {
 
@@ -337,11 +340,8 @@ void PW_Basis_Sup::get_ig2isz_is2fftixy(
     {
         fftixy2is[ixy] = -1;
     }
-    bool* found = new bool[this->fftnxyz]; // whether the planewave on (x, y, z) has been found on the smooth grid.
-    for (int i = 0; i < this->fftnxyz; ++i)
-    {
-        found[i] = false;
-    }
+    // Both grids assign each smooth stick to the same rank. Track occupancy by local (stick, z).
+    std::vector<unsigned char> found(this->nstnz, 0);
 
     // get is2fftixy
     int st_move = 0; // this is the st_move^th stick on current core.
@@ -388,49 +388,39 @@ void PW_Basis_Sup::get_ig2isz_is2fftixy(
             iz += this->nz;
 }
         int ixy_now = ix * this->fftny + iy;
-        int index = ixy_now * this->nz + iz;
         int is_now = fftixy2is[ixy_now];
         int isz_now = is_now * this->nz + iz;
         this->ig2isz[ig] = isz_now;
         pw_filled++;
-        found[index] = true;
+        found[isz_now] = true;
         if (xprime && ix == 0) {
             ng_xeq0++;
 }
     }
     assert(pw_filled == pw_rho->npw);
 
-    // distribute the lefted planewaves.
-    for (int ixy = 0; ixy < this->fftnxy; ++ixy)
+    // Append the remaining waves in the original (global xy, then z) order.
+    for (int is = 0; is < this->nst && pw_filled < this->npw; ++is)
     {
-        if (this->fftixy2ip[ixy] == this->poolrank)
+        const int ixy = this->is2fftixy[is];
+        const int zstart = st_bottom2D[ixy];
+        for (int iz = zstart; iz < zstart + st_length2D[ixy]; ++iz)
         {
-            int zstart = st_bottom2D[ixy];
-            for (int iz = zstart; iz < zstart + st_length2D[ixy]; ++iz)
+            const int z = iz < 0 ? iz + this->nz : iz;
+            const int isz = is * this->nz + z;
+            if (!found[isz])
             {
-                int z = iz;
-                if (z < 0) {
-                    z += this->nz;
-}
-                if (!found[ixy * this->nz + z])
+                found[isz] = true;
+                this->ig2isz[pw_filled++] = isz;
+                if (xprime && ixy / fftny == 0)
                 {
-                    found[ixy * this->nz + z] = true;
-                    int is = fftixy2is[ixy];
-                    this->ig2isz[pw_filled] = is * this->nz + z;
-                    pw_filled++;
-                    if (xprime && ixy / fftny == 0) {
-                        ng_xeq0++;
-}
+                    ng_xeq0++;
                 }
             }
         }
-        if (pw_filled == this->npw) {
-            break;
-}
     }
 
     delete[] fftixy2is;
-    delete[] found;
 
 #if defined(__CUDA) || defined(__ROCM)
     if (this->device == "gpu")
