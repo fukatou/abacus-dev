@@ -440,7 +440,7 @@ std::string ReadInput::read_txt_input(Parameter& param, const std::string& filen
             Input_Item* p_item = &(it->second);
             // Preserve the legacy EOF handling until a domain declares the
             // required token count. Some legacy readers accept empty values.
-            if (ascii_stream.eof() && p_item->domain.empty())
+            if (ascii_stream.eof() && p_item->domain.empty() && !p_item->read_checked_value)
             {
                 break;
             }
@@ -530,7 +530,18 @@ std::string ReadInput::prepare_input(Parameter& param)
     // 1) read the value of the parameters
     for (ModuleIO::Input_Item*& readvalue_item: this->readvalue_items)
     {
-        readvalue_item->read_value(*readvalue_item, param);
+        if (readvalue_item->read_checked_value)
+        {
+            errors += readvalue_item->read_checked_value(*readvalue_item, param);
+        }
+        else
+        {
+            readvalue_item->read_value(*readvalue_item, param);
+        }
+    }
+    if (!errors.empty())
+    {
+        return errors;
     }
 
 #if !defined(ABACUS_LIBXC_CUDA) || !defined(__CUDA)

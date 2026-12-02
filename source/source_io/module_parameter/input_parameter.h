@@ -448,6 +448,7 @@ struct Input_para
     std::string dfpt_qfile = "";              ///< file containing the DFPT q-point list; empty means dfpt_qmesh
     bool dfpt_compute_q0 = false;             ///< compute epsilon_inf and Born effective charges at q = 0
     bool dfpt_loto = false;                   ///< apply the LO-TO nonanalytic correction at q = 0
+    std::vector<double> dfpt_loto_dir = {1.0, 1.0, 1.0}; ///< Cartesian direction of the Gamma LO-TO correction
     bool dfpt_out_dyn = false;                ///< write the raw (pre-ASR, pre-LO-TO) dynamical matrix in QE dyn format
     double dfpt_conv_thr = 1.0e-8;            ///< convergence threshold of the DFPT first-order density
     int dfpt_max_iter = 100;                  ///< max iterations of the DFPT first-order density mixing

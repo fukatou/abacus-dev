@@ -243,6 +243,11 @@ void ESolver_DFPT_PW::before_all_runners(BaseCell &basecell, const Input_para &i
     dfpt_->set_broyden_ndim(inp.dfpt_broyden_ndim);
     dfpt_->set_compute_q0(inp.dfpt_compute_q0);
     dfpt_->set_loto(inp.dfpt_loto);
+    if (inp.dfpt_loto)
+    {
+        const ModuleBase::Vector3<double> direction(inp.dfpt_loto_dir[0], inp.dfpt_loto_dir[1], inp.dfpt_loto_dir[2]);
+        dfpt_->set_loto_dir(direction);
+    }
 }
 
 void ESolver_DFPT_PW::runner(BaseCell &basecell, const int istep)

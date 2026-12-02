@@ -122,10 +122,8 @@ class DFPT_PW_Data
     void set_loto(bool flag) { loto_ = flag; }
     bool get_loto() const { return loto_; }
 
-    /// q->0 direction of the non-analytic (LO-TO) term, as a unit vector.
-    /// The setter normalizes; a null vector falls back to the isotropic
-    /// default (1,1,1)/sqrt(3) (documented cubic-crystal default; a general
-    /// direction control arrives with the irrep machinery of stage A).
+    /// Cartesian unit vector for the q->0 LO-TO term. The default is along (1,1,1).
+    /// Passing a zero vector retains the current direction.
     void set_loto_dir(const ModuleBase::Vector3<double> &dir);
     ModuleBase::Vector3<double> get_loto_dir() const { return loto_dir_; }
 

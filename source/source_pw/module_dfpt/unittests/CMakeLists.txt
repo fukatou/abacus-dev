@@ -210,6 +210,7 @@ if(ENABLE_MPI)
     KEEP_FEATURE_DEFINITIONS __MPI
     LIBS parameter base device symmetry planewave
     SOURCES test_dfpt_pw_run.cpp
+            test_dfpt_pw.cpp
             ../dfpt_pw.cpp
             ../dfpt_pw_init.cpp
             ../dfpt_pw_run.cpp

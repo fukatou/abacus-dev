@@ -36,6 +36,7 @@ class Input_Item
         availability_expr_ = item.availability_expr_;
         annotation = item.annotation;
         read_value = item.read_value;
+        read_checked_value = item.read_checked_value;
         check_value = item.check_value;
         reset_value = item.reset_value;
         get_final_value = item.get_final_value;
@@ -85,6 +86,8 @@ class Input_Item
     // ====== !!! Do not add any more functions here.  ======
     /// read value function
     std::function<void(const Input_Item&, Parameter&)> read_value = [](const Input_Item& item, Parameter& param) {};
+    /// Optional strict reader. Its diagnostic is broadcast to all ranks before parameter synchronization.
+    std::function<std::string(const Input_Item&, Parameter&)> read_checked_value;
     /// check value function
     std::function<void(const Input_Item&, const Parameter&)> check_value = nullptr;
     /// reset this value when some conditions are met

@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -46,6 +47,12 @@ int main(int argc, char** argv)
     if (input.inp.suffix == "dftu_dc_bcast")
     {
         std::printf("DFTU DC received: %s %.17g\n", input.inp.dftu_dc.c_str(), input.inp.dftu_alpha);
+    }
+    if (input.inp.suffix == "dfpt_loto_dir_bcast")
+    {
+        const std::vector<double>& dir = input.inp.dfpt_loto_dir;
+        if (dir.size() != 3) { return 3; }
+        std::printf("DFPT LO-TO direction received: %g %g %g\n", dir[0], dir[1], dir[2]);
     }
     return 0;
 }

@@ -278,9 +278,6 @@ void DFPT_PW::Impl::run_assemble(int q_idx)
     {
         return;
     }
-    // non-analytic LO-TO correction along the data-layer direction
-    // (default isotropic (1,1,1)/sqrt(3) for cubic crystals;
-    // set_loto_dir overrides, e.g. per irrep direction in stage A)
     phon_.add_loto(data_.get_loto_dir(), data_);
     phon_.diagonalize_loto(data_);
     phon_.audit_asr("loto", q_idx, data_);

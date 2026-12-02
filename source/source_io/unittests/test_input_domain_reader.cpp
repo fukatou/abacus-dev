@@ -376,6 +376,43 @@ TEST_F(InputDomainReaderTest, RejectsMissingStringChoiceAtEndOfFile)
     EXPECT_NE(output.find("Invalid INPUT parameter 'calculation': supplied ''"), std::string::npos);
 }
 
+TEST_F(InputDomainReaderTest, ReadsDfptLotoDirectionAndDefault)
+{
+    const std::string options = "esolver_type dfpt\ndfpt_compute_q0 true\ndfpt_loto true\n";
+    write_input(options);
+    ModuleIO::ReadInput reader(0);
+    reader.check_ntype_flag = false;
+    Parameter defaults;
+    reader.read_parameters(defaults, filename);
+    EXPECT_EQ(defaults.inp.dfpt_loto_dir, (std::vector<double>{1.0, 1.0, 1.0}));
+
+    write_input(options + "dfpt_loto_dir 0 -2.5e-200 1e-200\n");
+    reader.clear();
+    Parameter input;
+    reader.read_parameters(input, filename);
+    EXPECT_EQ(input.inp.dfpt_loto_dir, (std::vector<double>{0.0, -2.5e-200, 1e-200}));
+    const std::string written = filename + ".written";
+    reader.write_parameters(input, written);
+    ModuleIO::ReadInput rereader(0);
+    rereader.check_ntype_flag = false;
+    Parameter restored;
+    rereader.read_parameters(restored, written);
+    EXPECT_EQ(restored.inp.dfpt_loto_dir, input.inp.dfpt_loto_dir);
+}
+
+TEST_F(InputDomainReaderTest, RejectsInvalidDfptLotoDirections)
+{
+    for (const std::string values : {"", "1 2", "1 2 3 4", "1 2x 3", "nan 1 0", "0 1 -inf", "0 -0 0"})
+    {
+        SCOPED_TRACE(values);
+        const std::string output = reject_input("esolver_type dfpt\ndfpt_compute_q0 true\ndfpt_loto true\n"
+                                                "dfpt_loto_dir " + values + "\n");
+        EXPECT_NE(output.find("Invalid INPUT parameter 'dfpt_loto_dir'"), std::string::npos);
+    }
+    const std::string empty_at_eof = reject_input("dfpt_loto_dir");
+    EXPECT_NE(empty_at_eof.find("Invalid INPUT parameter 'dfpt_loto_dir'"), std::string::npos);
+}
+
 TEST_F(InputDomainReaderTest, RetainsExistingSpinDependencyCheck)
 {
     const std::string output = reject_input("nspin 2\nnoncolin 1\n");

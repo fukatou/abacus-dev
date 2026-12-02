@@ -31,21 +31,44 @@ elseif(INPUT_CASE STREQUAL "invalid_dependency")
   string(APPEND contents "nspin 2\nnoncolin true\n")
   set(expected "Requires nspin==4")
   set(expected_manual "input-main.html#nspin")
+elseif(INPUT_CASE STREQUAL "dfpt_loto_dir_bcast")
+  string(
+    APPEND
+    contents
+    "suffix dfpt_loto_dir_bcast\nesolver_type dfpt\ndfpt_compute_q0 true\ndfpt_loto true\ndfpt_loto_dir -2 0 3\n"
+  )
+  set(expected_exit 0)
+  set(expected_per_rank "DFPT LO-TO direction received: -2 0 3")
+elseif(INPUT_CASE STREQUAL "dfpt_loto_dir_zero")
+  string(
+    APPEND
+    contents
+    "esolver_type dfpt\ndfpt_compute_q0 true\ndfpt_loto true\ndfpt_loto_dir 0 0 0\n"
+  )
+  set(expected "Expected a nonzero Cartesian direction")
+  set(expected_manual "input-main.html#dfpt-loto-dir")
 elseif(INPUT_CASE STREQUAL "unsupported_libxc_cuda")
   string(APPEND contents "device gpu\ndevice_xc gpu\n")
-  set(expected "device_xc gpu requires ABACUS built with -DENABLE_LIBXC_CUDA=ON.")
+  set(expected
+      "device_xc gpu requires ABACUS built with -DENABLE_LIBXC_CUDA=ON.")
   set(expected_manual "input-main.html#device-xc")
 elseif(INPUT_CASE STREQUAL "out_dmk_zero_precision")
   string(APPEND contents "out_dmk 1 0\n")
-  set(expected "Invalid INPUT parameter 'out_dmk': precision must be a positive integer.")
+  set(expected
+      "Invalid INPUT parameter 'out_dmk': precision must be a positive integer."
+  )
   set(expected_manual "")
 elseif(INPUT_CASE STREQUAL "out_hsk_zero_precision")
   string(APPEND contents "out_hsk 1 0\n")
-  set(expected "Invalid INPUT parameter 'out_hsk': precision must be a positive integer.")
+  set(expected
+      "Invalid INPUT parameter 'out_hsk': precision must be a positive integer."
+  )
   set(expected_manual "")
 elseif(INPUT_CASE STREQUAL "out_mat_tk_zero_precision")
   string(APPEND contents "out_mat_tk 1 0\n")
-  set(expected "Invalid INPUT parameter 'out_mat_tk': precision must be a positive integer.")
+  set(expected
+      "Invalid INPUT parameter 'out_mat_tk': precision must be a positive integer."
+  )
   set(expected_manual "")
 elseif(INPUT_CASE STREQUAL "out_mat_p_invalid_boolean")
   string(APPEND contents "out_mat_p maybe\n")
@@ -75,7 +98,9 @@ elseif(INPUT_CASE MATCHES "^dftu_alpha_")
   set(expected "Invalid INPUT parameter 'dftu_alpha'")
   set(expected_manual "input-main.html#dftu-alpha")
 elseif(INPUT_CASE MATCHES "^dftu_")
-  set(contents "INPUT_PARAMETERS\nsuffix dftu_dc_bcast\nntype 1\nbasis_type lcao\nks_solver genelpa\ndft_functional PBE\nsymmetry 0\ndft_plus_u 1\norbital_corr 2\nhubbard_u 2\nnspin 2\necutwfc 100\n")
+  set(contents
+      "INPUT_PARAMETERS\nsuffix dftu_dc_bcast\nntype 1\nbasis_type lcao\nks_solver genelpa\ndft_functional PBE\nsymmetry 0\ndft_plus_u 1\norbital_corr 2\nhubbard_u 2\nnspin 2\necutwfc 100\n"
+  )
   if(INPUT_CASE STREQUAL "dftu_default")
     set(expected_dc "fll 1")
   elseif(INPUT_CASE STREQUAL "dftu_fll")
@@ -136,9 +161,15 @@ if(expected_exit EQUAL 1)
   endforeach()
 endif()
 if(DEFINED expected_dc)
-  string(REGEX MATCHALL "DFTU DC received: ${expected_dc}[\r\n]" received "${output}")
+  set(expected_per_rank "DFTU DC received: ${expected_dc}")
+endif()
+if(DEFINED expected_per_rank)
+  string(REGEX MATCHALL "${expected_per_rank}[\r\n]" received "${output}")
   list(LENGTH received received_count)
   if(NOT received_count EQUAL 4)
-    message(FATAL_ERROR "Only ${received_count} of 4 ranks received ${expected_dc}:\n${output}")
+    message(
+      FATAL_ERROR
+        "Only ${received_count} of 4 ranks reported '${expected_per_rank}':\n${output}"
+    )
   endif()
 endif()

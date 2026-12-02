@@ -172,10 +172,8 @@ class DFPT_PW
 
     void set_loto(bool flag);
 
-    /// q->0 direction of the non-analytic (LO-TO) term: any non-null vector
-    /// is normalized to a unit direction by the data layer; the default is
-    /// the isotropic (1,1,1)/sqrt(3). Consumed by run() so no direction is
-    /// hardcoded in the driver anymore.
+    /// Cartesian direction for the Gamma LO-TO term. The data layer normalizes
+    /// the supplied vector and defaults to the (1,1,1) direction.
     void set_loto_dir(const ModuleBase::Vector3<double> &dir);
 
     /// number of q points of the current list (q file or q mesh)

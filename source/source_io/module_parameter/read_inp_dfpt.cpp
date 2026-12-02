@@ -3,6 +3,8 @@
 #include "source_base/tool_quit.h"
 
 #include <algorithm>
+#include <cmath>
+#include <sstream>
 
 namespace ModuleIO
 {
@@ -110,7 +112,7 @@ void ReadInput::item_dfpt()
                            "to the Gamma-point dynamical matrix, which splits the longitudinal "
                            "and transverse optical modes. Requires dfpt_compute_q0 to be true, "
                            "since the correction is built from epsilon_inf and the Born "
-                           "effective charges.";
+                           "effective charges. Set dfpt_loto_dir to choose the Cartesian direction of approach to Gamma.";
         item.default_value = "false";
         read_sync_bool(input.dfpt_loto);
         item.check_value = [](const Input_Item &item, const Parameter &para)
@@ -120,6 +122,44 @@ void ReadInput::item_dfpt()
                 ModuleBase::WARNING_QUIT("ReadInput", "dfpt_loto requires dfpt_compute_q0 to be true.");
             }
         };
+        this->add_item(item);
+    }
+    {
+        Input_Item item("dfpt_loto_dir");
+        item.annotation = "Cartesian direction for the Gamma-point LO-TO correction";
+        item.category = category;
+        item.type = "Vector of Real (3 values)";
+        item.default_value = "1 1 1";
+        item.description = "Direction of approach to Gamma for the LO-TO correction when dfpt_loto is true. "
+                           "Give three Cartesian components of a finite, nonzero vector. Only its direction "
+                           "matters. For example, 0 0 1 selects the Cartesian z axis.";
+        item.read_checked_value = [](const Input_Item& item, Parameter& param) -> std::string
+        {
+            if (item.get_size() != 3)
+            {
+                const std::string supplied = longstring(item.str_values);
+                return input_diagnostic(item.label, supplied, "supplied", "Expected three Cartesian components.");
+            }
+            std::vector<double> direction;
+            for (const std::string& token : item.str_values)
+            {
+                std::istringstream in(token);
+                double component = 0.0;
+                if (!(in >> component) || !in.eof() || !std::isfinite(component))
+                {
+                    return input_diagnostic(item.label, token, "supplied", "Expected a finite Cartesian component.");
+                }
+                direction.push_back(component);
+            }
+            if (direction[0] == 0.0 && direction[1] == 0.0 && direction[2] == 0.0)
+            {
+                const std::string supplied = longstring(item.str_values);
+                return input_diagnostic(item.label, supplied, "supplied", "Expected a nonzero Cartesian direction.");
+            }
+            param.input.dfpt_loto_dir = direction;
+            return "";
+        };
+        sync_doublevec(input.dfpt_loto_dir, 3, 1.0);
         this->add_item(item);
     }
     {
