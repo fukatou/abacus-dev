@@ -27,41 +27,31 @@ def read_gaussian_cube(fcube: str):
     Returns:
         data (dict): a dictionary containing the following
     """
-    import re
     import numpy as np
-    with open(fcube, 'r') as f:
-        lines = f.readlines()
-    
-    out = {}
-    out["comment 1"] = lines[0].strip()
-    out["comment 2"] = lines[1].strip()
 
-    natom, x_origin, y_origin, z_origin = map(float, lines[2].split())
-    out["natom"] = natom
-    out["origin"] = (x_origin, y_origin, z_origin)
+    with open(fcube) as stream:
+        out = {"comment 1": stream.readline().strip(),
+               "comment 2": stream.readline().strip()}
+        atoms, x, y, z = map(float, stream.readline().split())
+        out["natom"] = atoms
+        out["origin"] = (x, y, z)
 
-    nx, e11, e12, e13 = map(float, lines[3].split())
-    ny, e21, e22, e23 = map(float, lines[4].split())
-    nz, e31, e32, e33 = map(float, lines[5].split())
-    out["nx"] = nx
-    out["ny"] = ny
-    out["nz"] = nz
-    out["R"] = np.array([[e11, e12, e13], [e21, e22, e23], [e31, e32, e33]])
+        steps = []
+        for dim in ("nx", "ny", "nz"):
+            count, dx, dy, dz = map(float, stream.readline().split())
+            out[dim] = count
+            steps.append((dx, dy, dz))
+        out["R"] = np.array(steps)
 
-    atomz, chg, coords = [], [], []
-    for line in lines[6:6+int(natom)]:
-        atomz.append(int(line.split()[0]))
-        chg.append(float(line.split()[1]))
-        coords.append(list(map(float, line.split()[2:])))
-    out["atomz"] = atomz
-    out["chg"] = chg
-    out["coords"] = coords
+        out["atomz"], out["chg"], out["coords"] = [], [], []
+        for _ in range(int(out["natom"])):
+            number, charge, *position = stream.readline().split()
+            out["atomz"].append(int(number))
+            out["chg"].append(float(charge))
+            out["coords"].append(list(map(float, position)))
 
-    data = []
-    for line in lines[6+int(natom):]:
-        data.extend(list(map(float, line.split())))
-    #out["data"] = np.array(data).reshape(int(nx), int(ny), int(nz)) # is it necessary to reshape?
-    out["data"] = np.array(data) # not reshaped
+        values = (float(token) for line in stream for token in line.split())
+        out["data"] = np.fromiter(values, dtype=float)
     return out
 
 def write_gaussian_cube(data: dict, fcube: str, **kwargs):
@@ -145,6 +135,76 @@ def profile1d(data: dict, axis: str):
     # then combine the var and val to n x 2 array
     data["data"] = np.vstack((var, val)).T
     return data
+
+def average_profile(data, axis, window=None, points=None):
+    """Average one scalar CUBE on constant fractional-coordinate planes."""
+    import numpy as np
+
+    counts = (data["nx"], data["ny"], data["nz"])
+    if data["natom"] < 0 or any(not float(n).is_integer() or n < 1 for n in counts):
+        raise ValueError("expected a scalar ABACUS CUBE with positive grid counts in Bohr")
+    shape = tuple(map(int, counts))
+    if data["data"].size != shape[0] * shape[1] * shape[2]:
+        raise ValueError("expected exactly one scalar value per grid point in one CUBE frame")
+    direction = ("a", "b", "c").index(axis)
+    spacing = np.linalg.norm(data["R"][direction])
+    period = spacing * shape[direction]
+    if not np.isfinite(period) or period <= 0:
+        raise ValueError("the selected lattice vector must have a finite positive length")
+    plane_axes = tuple(i for i in range(3) if i != direction)
+    planar = data["data"].reshape(shape).mean(axis=plane_axes)
+    if points is not None and points < 0:
+        raise ValueError("--points must be nonnegative")
+    if points is not None and points > planar.size:
+        # Split the original Nyquist mode between positive and negative frequencies
+        # when it ceases to be the Nyquist mode of the finer grid.
+        n = planar.size
+        spectrum = np.fft.rfft(planar)
+        if n % 2 == 0:
+            spectrum[-1] *= 0.5
+        planar = np.fft.irfft(spectrum, n=points) * (points / n)
+
+    distance = np.arange(planar.size) * (period / planar.size)
+    if window is None:
+        return np.column_stack((distance, planar))
+    macro = macroscopic_average(planar, period, window)
+    return np.column_stack((distance, planar, macro))
+
+
+def macroscopic_average(planar, period, window):
+    """Centered periodic average with a window specified in lattice-length units."""
+    import numpy as np
+
+    tolerance = 4 * np.finfo(float).eps
+    if not np.isfinite(window) or window <= 0 or window / period > 1 + tolerance:
+        raise ValueError("--window must be positive and at most one lattice period (Bohr)")
+    grid_width = planar.size * (window / period)
+    # Decimal CUBE spacings can put a whole-grid window a few ulps below an integer.
+    nearest = round(grid_width)
+    if abs(grid_width - nearest) <= tolerance * max(1.0, grid_width):
+        grid_width = nearest
+    width = int(grid_width)
+    if width < 1:
+        raise ValueError("--window spans less than one profile grid spacing; increase --points")
+
+    if width == 1:
+        return planar
+    if width == planar.size:
+        return np.full_like(planar, planar.mean())
+
+    half = width // 2
+    extended = np.pad(planar, (half, half), mode="wrap")
+    # Every window spans at most two adjacent blocks of its own width.
+    # Sum the suffix and prefix locally so distant large values cannot
+    # cancel small samples when differencing a cell-wide cumulative sum.
+    padding = -extended.size % width
+    blocks = np.pad(extended, (0, padding)).reshape(-1, width)
+    sums = np.cumsum(blocks[:, ::-1], axis=1)[:, ::-1].copy()
+    sums[:-1, 1:] += np.cumsum(blocks[1:, :-1], axis=1)
+    averages = sums.ravel()[:extended.size - width + 1] / width
+    # Even-width centered windows give their two end samples half weight.
+    return averages if width % 2 else 0.5 * averages[:-1] + 0.5 * averages[1:]
+
 
 def slice2d(data: dict, prompt: str):
     import re
@@ -262,6 +322,15 @@ def write_slice2d(data: dict, fslice: str):
 def main(args):
     """main workflow function"""
     check(args)
+    if getattr(args, "average", None) is not None:
+        import numpy as np
+        cube = read_gaussian_cube(args.inp)
+        profile = average_profile(cube, args.average, args.window, args.points)
+        columns = "distance_bohr planar_average"
+        if args.window is not None:
+            columns += " macroscopic_average"
+        np.savetxt(args.out, profile, header=columns)
+        return
     op = op_init(args)
     data = read_gaussian_cube(op["in"])
 
@@ -315,17 +384,29 @@ def _argparse():
 https://github.com/deepmodeling/abacus-develop/issues\n
 """
     parser.epilog = welcome
-    parser.add_argument("-i", "--inp", type=str, help="the input Gaussian cube file.")
+    parser.add_argument("-i", "--inp", type=str, required=True, help="the input Gaussian cube file.")
     parser.add_argument("-o", "--out", type=str, help="the output file.")
     parser.add_argument("-s", "--scale", type=float, help="scale the Gaussian cube file by a factor.")
     parser.add_argument("--p1d", type=str, help="integrate the Gaussian cube file in 2D, followed by the axis: 'x', ...")
     parser.add_argument("--s2d", type=str, help="slice the Gaussian cube file along one axis, followed by string like 'x=0.0', 'y=0.0', 'z=0.0'. Note: should be fractional coodinate.")
     parser.add_argument("-p", "--plus", type=str, help="plus the two Gaussian cube files.")
     parser.add_argument("-m", "--minus", type=str, help="minus the two Gaussian cube files.")
+    parser.add_argument("--average", choices=("a", "b", "c"),
+                        help="average a scalar CUBE over planes at fixed fractional a, b or c")
+    parser.add_argument("--window", type=float, metavar="BOHR",
+                        help="also output a centered periodic macroscopic average for this window length")
+    parser.add_argument("--points", type=int, metavar="N",
+                        help="Fourier-interpolate the average to N points if N exceeds the native count")
     # set the default value for --out
     parser.set_defaults(out="abacus_cube_manipulator.out")
 
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.average is None and (args.window is not None or args.points is not None):
+        parser.error("--window and --points require --average")
+    if args.average is not None and any(value is not None for value in
+                                        (args.scale, args.p1d, args.s2d, args.plus, args.minus)):
+        parser.error("--average must be used on its own or with --window and --points")
+    return args
 
 import unittest
 class TestCubeManipulator(unittest.TestCase):
@@ -363,4 +444,8 @@ if __name__ == "__main__":
     #unittest.main()
 
     args = _argparse()
-    main(args)
+    try:
+        main(args)
+    except (ValueError, OSError) as error:
+        import sys
+        sys.exit(str(error))

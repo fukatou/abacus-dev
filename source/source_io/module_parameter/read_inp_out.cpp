@@ -135,7 +135,7 @@ In molecular dynamics simulations, the output frequency is controlled by out_fre
  * nspin = 1: pots1.cube;
  * nspin = 2: pots1.cube and pots2.cube;
  * nspin = 4: pots1.cube, pots2.cube, pots3.cube, and pots4.cube
-* 2: Output the electrostatic potential on real space grids into OUT.{suffix}/pot_es.cube. The Python script named tools/02_postprocessing/average_pot/aveElecStatPot.py can be used to calculate the average electrostatic potential along the z-axis and outputs it into ElecStaticPot_AVE. Please note that the total local potential refers to the local component of the self-consistent potential, excluding the non-local pseudopotential. The distinction between the local potential and the electrostatic potential is as follows: local potential = electrostatic potential + XC potential.
+* 2: Output the electrostatic potential on real space grids into `OUT.{suffix}/potes.cube` (or `OUT.{suffix}/POT/potesg1.cube` for step 1 with out_app_flag = 2). Use `tools/02_postprocessing/plot-tools/cube_manipulator.py -i <cube> --average c` on a single frame for a planar profile along the third lattice vector. Add `--window` with a length in Bohr for the periodic macroscopic average. Please note that the total local potential refers to the local component of the self-consistent potential, excluding the non-local pseudopotential. The distinction between the local potential and the electrostatic potential is as follows: local potential = electrostatic potential + XC potential.
 * 3: Apart from 1, also output the total local potential of the initial charge density. The files are named as:
    * nspin = 1: `pot_ini.cube`;
    * nspin = 2: `pots1_ini.cube` and `pots2_ini.cube`;

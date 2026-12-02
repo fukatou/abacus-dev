@@ -102,6 +102,17 @@ Gamma
 4 4 2 0 0 0
 ```
 
-Run the program, and you will see the following two files in the output directory,
+With `out_pot 2` and the default output layout, ABACUS writes the electrostatic potential in Rydberg to `OUT.{suffix}/potes.cube`. With `out_app_flag 2`, each ionic step has its own file, for example `OUT.{suffix}/POT/potesg1.cube`.
 
-- ElecStaticPot.cube: contains electrostatic potential (unit: Rydberg) in realspace. This file can be visually viewed by the software of VESTA.
+## Planar and macroscopic averages
+
+From the repository root, run the CUBE postprocessor on one scalar frame. For example, the following command averages the potential over planes at fixed fractional coordinate along the third lattice vector and uses a 6 Bohr window.
+
+```bash
+python3 tools/02_postprocessing/plot-tools/cube_manipulator.py \
+    -i OUT.ABACUS/potes.cube -o potential.dat --average c --window 6
+```
+
+Choose `a`, `b` or `c` to select the lattice vector. The output columns give distance from the first grid plane in Bohr, the arithmetic mean of the field on that plane, and the centered periodic window average. Omit `--window` for the first two columns. The field retains its input units. Distances follow the selected lattice vector, so for a tilted cell they can differ from perpendicular plane separations.
+
+The procedure follows the single-field use of Quantum ESPRESSO’s [average.x](https://github.com/QEF/q-e/blob/qe-7.6/PP/src/average.f90). The default profile has one sample per original plane, with the periodic endpoint excluded. Add `--points N` to Fourier-interpolate onto a finer periodic grid before averaging. The window spans one grid spacing to one lattice period. Its width in grid spacings is rounded down, with half-weight endpoints for an even width. The same command accepts other scalar ABACUS CUBE fields, including charge density.
