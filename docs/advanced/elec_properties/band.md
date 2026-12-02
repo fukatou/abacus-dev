@@ -92,3 +92,19 @@ The rest of the files arranged in sections, each section with a header such as b
 ```
 
 The shape of text contents of element `<data>` is (Number of k-points, Number of bands)
+
+## Fermi surfaces in XCrySDen
+
+Write the Kohn–Sham eigenvalues with `out_band 1` on a uniform k-point mesh containing Γ. Install the plotting tools from the ABACUS repository root with `python -m pip install ./tools/02_postprocessing/plot-tools`. For an 8 × 8 × 8 mesh, export a single fixed-cell frame with
+
+```bash
+abacus-bxsf --band OUT.ABACUS/band.txt --kpoints OUT.ABACUS/KPT.info \
+    --log OUT.ABACUS/running_scf.log --mesh 8 8 8 -o fermi.bxsf
+xcrysden --bxsf fermi.bxsf
+```
+
+Supply the three full mesh dimensions from the calculation’s KPT file. The exporter matches the one-based k-point IDs in the band file to the direct coordinates in `KPT.info`. On a symmetry-reduced mesh it uses the recorded full-to-irreducible mapping. It rejects incomplete or shifted meshes. Use an unshifted `Gamma` mesh for a new calculation. All three input files must describe the same cell and k-point sampling.
+
+The output contains absolute band energies and the Fermi energy in eV, and reciprocal lattice vectors in Å⁻¹ including 2π. The default energy margin is 1 eV. As in QE’s `fs.x`, the exporter writes the original band numbers between the first and last bands whose energy ranges overlap the window. Use `--window 0` to select bands that strictly cross the Fermi energy. [QE Fermi-surface documentation](https://www.quantum-espresso.org/Doc/pp_user_guide/node8.html)
+
+For collinear spin, run the command once with `bands1.txt` and once with `bands2.txt`, choosing a different output name for each. A spinor calculation uses one `band.txt` file. The exporter reads the final `#FERMI ENERGY#` record in the running log and uses the band file's spin tag when there are separate up/down levels. Supply `--fermi EF_IN_EV` when the reference comes from a separate SCF calculation, or when the log has no unique final value. For per-step output (`out_app_flag 2`), select the matching file in `BANDS/`, for example `BANDS/bandg1.txt`. An appended file must be split into individual frames before export.

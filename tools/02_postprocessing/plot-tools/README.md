@@ -8,6 +8,7 @@
 # Plotting tool for ABACUS
 
 -   Band Structure and Fat Bands
+-   Fermi surfaces for XCrySDen with [abacus-bxsf](../../../docs/advanced/elec_properties/band.md#fermi-surfaces-in-xcrysden)
 -   DOS and PDOS
 -   Dipole and Absorption
 

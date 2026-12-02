@@ -387,7 +387,7 @@ Also controled by out_freq_ion and out_app_flag.
     NumPy output preserves double-precision (`float64`) spectral values.
     For large PDOS datasets, NumPy output can also reduce write time and file size.
     If an older input uses `out_dos 2` for text PDOS, change it to `out_dos 1` to keep text output.
-* 3: Fermi surface output has been removed.
+* 3: Removed. To export a Fermi surface for XCrySDen, use `out_band 1` on a Gamma-centered uniform mesh and run `abacus-bxsf` on the resulting band file.
 The optional second integer controls the number of decimal places of the DOS and PDOS values in `doss{s}.txt` and `pdoss{s}.txt`, and defaults to 6.)";
         item.default_value = "0 6";
         item.unit = "";
@@ -429,7 +429,7 @@ The optional second integer controls the number of decimal places of the DOS and
             {
                 ModuleBase::WARNING_QUIT("ReadInput",
                                          "out_dos = 3 (Fermi surface output) has been removed. "
-                                         "Please use out_dos = 1 for DOS output.");
+                                         "Use out_band = 1 and abacus-bxsf for a Fermi surface, or out_dos = 1 for DOS output.");
             }
         };
         this->add_item(item);
