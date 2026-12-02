@@ -75,6 +75,52 @@ class CubeAverageTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             average_profile(dict(grid, R=np.zeros((3, 3))), "a")
 
+    def test_cli_streams_all_axes_across_block_and_plane_boundaries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            inp = Path(tmp) / "long-line.cube"
+            out = Path(tmp) / "profile.dat"
+            # One line with no final newline. A plane normal to a is larger than
+            # a read block, and blocks can split both numbers and planes.
+            values = np.random.default_rng(472).normal(size=(3, 81, 97))
+            header = "test\nlong line\n0 4 5 6\n3 2 0 0\n81 0 1 1\n97 0 0 1\n"
+            inp.write_text(header + "\t".join(f"{v:.12e}" for v in values.ravel()))
+            grid = read_gaussian_cube(inp)
+            for axis in "abc":
+                with self.subTest(axis=axis):
+                    cmd = [sys.executable, str(SCRIPT), "-i", str(inp), "-o", str(out),
+                           "--average", axis, "--points", "128", "--window", "2.5"]
+                    subprocess.run(cmd, check=True)
+                    expected = average_profile(grid, axis, window=2.5, points=128)
+                    np.testing.assert_allclose(np.loadtxt(out), expected, rtol=1e-12, atol=1e-14)
+
+    def test_cli_checks_complete_scalar_frame_before_writing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            inp = Path(tmp) / "test.cube"
+            out = Path(tmp) / "profile.dat"
+            out.write_text("previous profile")
+            header = "test\nscalar\n0 0 0 0\n1 1 0 0\n1 0 1 0\n2 0 0 1\n"
+            cmd = [sys.executable, str(SCRIPT), "-i", str(inp), "-o", str(out), "--average", "a"]
+            for body, reason in (("", "exactly one scalar"), ("1.0", "exactly one scalar"),
+                                 ("1.0 2.0 3.0", "exactly one scalar"),
+                                 ("1.0 bad", "could not convert string to float")):
+                with self.subTest(body=body):
+                    inp.write_text(header + body)
+                    result = subprocess.run(cmd, capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(reason, result.stderr)
+                    self.assertEqual(out.read_text(), "previous profile")
+            # A corrupt count must not reserve a profile larger than this file.
+            for count in ("1e12", "1e100"):
+                with self.subTest(count=count):
+                    inp.write_text(header.replace("1 1 0 0", f"{count} 1 0 0") + "1.0 2.0")
+                    result = subprocess.run(cmd, capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("exactly one scalar", result.stderr)
+                    self.assertEqual(out.read_text(), "previous profile")
+            inp.write_text(header + "1.0 2.0")
+            subprocess.run(cmd, check=True)
+            np.testing.assert_allclose(np.loadtxt(out), [0.0, 1.5])
+
     def test_cli_writes_profile_and_keeps_legacy_sum(self):
         with tempfile.TemporaryDirectory() as tmp:
             inp = Path(tmp) / "potes.cube"

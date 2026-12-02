@@ -1,3 +1,28 @@
+def _read_cube_header(stream):
+    import numpy as np
+
+    out = {"comment 1": stream.readline().strip(),
+           "comment 2": stream.readline().strip()}
+    atoms, x, y, z = map(float, stream.readline().split())
+    out["natom"] = atoms
+    out["origin"] = (x, y, z)
+
+    steps = []
+    for dim in ("nx", "ny", "nz"):
+        count, dx, dy, dz = map(float, stream.readline().split())
+        out[dim] = count
+        steps.append((dx, dy, dz))
+    out["R"] = np.array(steps)
+
+    out["atomz"], out["chg"], out["coords"] = [], [], []
+    for _ in range(int(out["natom"])):
+        number, charge, *position = stream.readline().split()
+        out["atomz"].append(int(number))
+        out["chg"].append(float(charge))
+        out["coords"].append(list(map(float, position)))
+    return out
+
+
 def read_gaussian_cube(fcube: str):
     """read the Gaussian cube format volumetric data.
     The detailed format information can be found here:
@@ -30,26 +55,7 @@ def read_gaussian_cube(fcube: str):
     import numpy as np
 
     with open(fcube) as stream:
-        out = {"comment 1": stream.readline().strip(),
-               "comment 2": stream.readline().strip()}
-        atoms, x, y, z = map(float, stream.readline().split())
-        out["natom"] = atoms
-        out["origin"] = (x, y, z)
-
-        steps = []
-        for dim in ("nx", "ny", "nz"):
-            count, dx, dy, dz = map(float, stream.readline().split())
-            out[dim] = count
-            steps.append((dx, dy, dz))
-        out["R"] = np.array(steps)
-
-        out["atomz"], out["chg"], out["coords"] = [], [], []
-        for _ in range(int(out["natom"])):
-            number, charge, *position = stream.readline().split()
-            out["atomz"].append(int(number))
-            out["chg"].append(float(charge))
-            out["coords"].append(list(map(float, position)))
-
+        out = _read_cube_header(stream)
         values = (float(token) for line in stream for token in line.split())
         out["data"] = np.fromiter(values, dtype=float)
     return out
@@ -136,23 +142,86 @@ def profile1d(data: dict, axis: str):
     data["data"] = np.vstack((var, val)).T
     return data
 
-def average_profile(data, axis, window=None, points=None):
-    """Average one scalar CUBE on constant fractional-coordinate planes."""
-    import numpy as np
-
+def _scalar_grid_shape(data):
     counts = (data["nx"], data["ny"], data["nz"])
     if data["natom"] < 0 or any(not float(n).is_integer() or n < 1 for n in counts):
         raise ValueError("expected a scalar ABACUS CUBE with positive grid counts in Bohr")
-    shape = tuple(map(int, counts))
+    return tuple(map(int, counts))
+
+
+def average_profile(data, axis, window=None, points=None):
+    """Average one scalar CUBE on constant fractional-coordinate planes."""
+    shape = _scalar_grid_shape(data)
     if data["data"].size != shape[0] * shape[1] * shape[2]:
         raise ValueError("expected exactly one scalar value per grid point in one CUBE frame")
     direction = ("a", "b", "c").index(axis)
-    spacing = np.linalg.norm(data["R"][direction])
-    period = spacing * shape[direction]
-    if not np.isfinite(period) or period <= 0:
-        raise ValueError("the selected lattice vector must have a finite positive length")
     plane_axes = tuple(i for i in range(3) if i != direction)
     planar = data["data"].reshape(shape).mean(axis=plane_axes)
+    return _finish_average_profile(planar, data["R"][direction], window, points)
+
+
+def _cube_value_blocks(stream):
+    """Read whitespace-delimited CUBE values, even if a line spans many blocks."""
+    import numpy as np
+
+    remainder = ""
+    while True:
+        chunk = stream.read(64 * 1024)
+        if not chunk:
+            if remainder:
+                yield np.array([float(remainder)])
+            return
+        text = remainder + chunk
+        tokens = text.split()
+        remainder = "" if text[-1].isspace() else tokens.pop()
+        if tokens:
+            yield np.fromiter(map(float, tokens), dtype=float, count=len(tokens))
+
+
+def _average_cube_file(path, axis, window, points):
+    import os
+    import stat
+    import numpy as np
+
+    with open(path) as stream:
+        header = _read_cube_header(stream)
+        shape = _scalar_grid_shape(header)
+        nx, ny, nz = shape
+        direction = ("a", "b", "c").index(axis)
+        nplanes = shape[direction]
+        # Values are stored with c varying fastest. Each plane number repeats
+        # for stride consecutive samples, then cycles back after nplanes.
+        stride = (ny * nz, nz, 1)[direction]
+        expected = nx * ny * nz
+        size_error = "expected exactly one scalar value per grid point in one CUBE frame"
+        # At least one byte is needed per scalar in a regular CUBE file.
+        # A pipe has no known size. In either case flat offsets must fit intp.
+        info = os.fstat(stream.fileno())
+        if expected > np.iinfo(np.intp).max or (stat.S_ISREG(info.st_mode) and 0 < info.st_size < expected):
+            raise ValueError(size_error)
+        sums = np.zeros(nplanes)
+        offset = 0
+        for values in _cube_value_blocks(stream):
+            if offset + values.size > expected:
+                raise ValueError(size_error)
+            # The block may begin partway through a plane run.
+            starts = np.arange(stride - offset % stride, values.size, stride, dtype=np.intp)
+            starts = np.append(0, starts)
+            plane_ids = ((offset + starts) // stride) % nplanes
+            np.add.at(sums, plane_ids, np.add.reduceat(values, starts))
+            offset += values.size
+        if offset != expected:
+            raise ValueError(size_error)
+    sums /= expected // nplanes
+    return _finish_average_profile(sums, header["R"][direction], window, points)
+
+
+def _finish_average_profile(planar, step, window, points):
+    import numpy as np
+
+    period = np.linalg.norm(step) * planar.size
+    if not np.isfinite(period) or period <= 0:
+        raise ValueError("the selected lattice vector must have a finite positive length")
     if points is not None and points < 0:
         raise ValueError("--points must be nonnegative")
     if points is not None and points > planar.size:
@@ -324,8 +393,7 @@ def main(args):
     check(args)
     if getattr(args, "average", None) is not None:
         import numpy as np
-        cube = read_gaussian_cube(args.inp)
-        profile = average_profile(cube, args.average, args.window, args.points)
+        profile = _average_cube_file(args.inp, args.average, args.window, args.points)
         columns = "distance_bohr planar_average"
         if args.window is not None:
             columns += " macroscopic_average"
